@@ -331,7 +331,7 @@ bash tooling/build-apk.sh -f arm64 --no-companion
 | `app/` | Flutter 界面，以及 Android（Kotlin）、iOS（Swift/WidgetKit）、HarmonyOS（ArkTS）宿主 |
 | `packages/` | 纯 Dart 包：`dsh_client`、`dsh_remote`、`dsh_tavern`、`dartssh2`（补丁） |
 | `runtime/` | 三端运行时组装、引擎补丁、App 桥接与媒体插件（`runtime/media/`） |
-| `sdk/plugin-kit/`、`examples/plugins/` | 原生插件开发工具包（仓库内使用）与示例 |
+| [`sdk/plugin-kit/`](sdk/plugin-kit)、[`examples/plugins/`](examples/plugins) | 原生插件开发工具包（仓库内使用）与示例 |
 | `market/` | 插件市场目录与静态扫描工具 |
 | `docs/` | 用户指南（`guide/`）、架构地图（[architecture.md](docs/architecture.md)）、插件/宠物/Live2D 文档与本页素材 |
 | `tooling/` | 三端工具链、构建、门禁与诊断脚本 |
@@ -347,6 +347,8 @@ DSH Go 是社区开发的非官方项目，与 DeepSeek 无关联，也不代表
 - **第三方服务与无担保**：请自行备份重要数据、只连可信主机并留意模型费用。本软件按“现状”提供，无担保与责任限制见 [LICENSE](LICENSE) 第 15–17 条（不减损你依法享有的权利）。
 
 ## 参与贡献
+
+英文版： [Contribution policy](CONTRIBUTING.en.md) · [Security reporting](SECURITY.en.md)
 
 目前暂不接受外部 PR，欢迎在 [Issues](https://github.com/ccch1mneyyy/dsh-go/issues) 反馈问题和建议，详情见 [CONTRIBUTING.md](CONTRIBUTING.md)。插件开发可从[插件教程](docs/plugins/README.md)与 [SDK](sdk/plugin-kit/README.md) 起步；安全漏洞请按 [SECURITY.md](SECURITY.md) 私密报告。
 
