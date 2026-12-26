@@ -16,6 +16,8 @@ const REG_INHERITED_VARS = new Set([
   'CLAUDE_CONFIG_DIR', 'CODEX_HOME', 'DSH_HOME', 'PI_CODING_AGENT_DIR',
   'CLAUDE_CODE_EXECUTABLE', 'CODEX_EXECUTABLE',
 ]);
+// Proxies set in a login profile, which agent sessions need to reach their provider.
+const POSIX_PROXY_VARS = ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY'].flatMap(key => [key, key.toLowerCase()]);
 const VOLATILE_SHELL_KEYS = new Set([
   'PWD', 'OLDPWD', 'SHLVL', '_', 'DSH_GO_ENV_MARK', 'DSH_GO_SHELL_PROBE',
 ]);
@@ -351,7 +353,8 @@ export async function readPosixLoginShellEnv({
   const shell = ALLOWED_POSIX_SHELLS.has(name) ? rawShell : (platform === 'darwin' ? '/bin/zsh' : '/bin/sh');
   const shellName = basename(shell).toLowerCase();
   const mark = `__dsh_go_env_${randomBytes(6).toString('hex')}__`;
-  const script = `${shellSingleQuote(execPath)} -e 'process.stdout.write(process.env.DSH_GO_ENV_MARK+JSON.stringify(process.env)+process.env.DSH_GO_ENV_MARK)'`;
+  // The mark must not be in the JSON too: the output is split at every occurrence of it.
+  const script = `${shellSingleQuote(execPath)} -e 'const m=process.env.DSH_GO_ENV_MARK;delete process.env.DSH_GO_ENV_MARK;process.stdout.write(m+JSON.stringify(process.env)+m)'`;
 
   const attempts = (shellName === 'zsh' || shellName === 'bash')
     ? [['-i', '-l', '-c', script], ['-l', '-c', script]]
@@ -433,7 +436,7 @@ export async function resolveCliEnvironment({
   const mergedPath = dedupePathEntries([...shellEntries, ...basePathEntries, nodeDir], platform);
   merged.PATH = mergedPath.join(sep);
   const extraVars = {};
-  for (const key of REG_INHERITED_VARS) {
+  for (const key of [...REG_INHERITED_VARS, ...POSIX_PROXY_VARS]) {
     if (!Object.hasOwn(normalizedBase, key) && typeof probed[key] === 'string' && probed[key]) {
       extraVars[key] = probed[key];
     }

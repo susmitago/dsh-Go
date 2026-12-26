@@ -2,7 +2,7 @@
 // scan, non-silent diagnostics, scanWsl persistence, and host/bridge parity.
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -201,6 +201,51 @@ test('readPosixLoginShellEnv whitelists shell, falls back from -ilc to -lc, and 
     },
   });
   assert.equal(badShellCalls[0], '/bin/sh');
+});
+
+test('a real login shell probe reads the variables and proxies set in ~/.profile', { skip: WINDOWS }, async t => {
+  const home = makeTempDir(t, 'cli-profile-');
+  writeFileSync(join(home, '.profile'), [
+    'echo "Welcome back"',
+    'export PATH="/profile/bin:$PATH"',
+    'export CODEX_HOME="/profile/codex"',
+    'export HTTPS_PROXY="http://192.168.1.2:7890"',
+    'export no_proxy="from-profile"',
+    'export UNRELATED="from profile"',
+    '',
+  ].join('\n'));
+  const baseEnv = { SHELL: '/bin/sh', HOME: home, PATH: '/usr/bin:/bin', no_proxy: 'from-host' };
+
+  const probed = await readPosixLoginShellEnv({ baseEnv, home });
+  assert.equal(probed?.CODEX_HOME, '/profile/codex');
+  assert.equal(probed.UNRELATED, 'from profile');
+  assert.equal(Object.hasOwn(probed, 'DSH_GO_ENV_MARK'), false);
+
+  const { env, delta } = await resolveCliEnvironment({ baseEnv, home });
+  assert.equal(splitPathEnv(env.PATH)[0], '/profile/bin');
+  assert.equal(env.HTTPS_PROXY, 'http://192.168.1.2:7890');
+  assert.equal(env.no_proxy, 'from-host');
+  assert.deepEqual(delta, {
+    CODEX_HOME: '/profile/codex',
+    HTTPS_PROXY: 'http://192.168.1.2:7890',
+    PATH: env.PATH,
+  });
+});
+
+test('a real bash probe reads ~/.bash_profile and keeps the proxy the host already has out of the delta', { skip: WINDOWS || !existsSync('/bin/bash') }, async t => {
+  const home = makeTempDir(t, 'cli-bash-profile-');
+  writeFileSync(join(home, '.bash_profile'), [
+    'export VOLTA_HOME="/profile/volta"',
+    'export https_proxy="http://profile:1"',
+    'export ALL_PROXY="socks5://192.168.1.2:7891"',
+    '',
+  ].join('\n'));
+  const { env, delta } = await resolveCliEnvironment({
+    baseEnv: { SHELL: '/bin/bash', HOME: home, PATH: '/usr/bin:/bin', https_proxy: 'http://host:1' },
+    home,
+  });
+  assert.equal(env.https_proxy, 'http://host:1');
+  assert.deepEqual(delta, { VOLTA_HOME: '/profile/volta', ALL_PROXY: 'socks5://192.168.1.2:7891', PATH: env.PATH });
 });
 
 test('CliEnvironmentManager caches within TTL and forces re-read on refresh=true', async () => {
